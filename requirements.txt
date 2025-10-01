@@ -1,0 +1,8 @@
+torch
+transformers
+datasets
+opencv-python
+numpy
+pandas
+tqdm
+
