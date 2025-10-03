@@ -13,6 +13,15 @@ This project implements a multi-modal document understanding pipeline on the Wil
 
 The goal is to approximate realistic deployment scenarios such as mobile document capture, invoice processing, and assistive reading tools, rather than assuming clean, perfectly scanned PDFs.
 
+Environment (OpenAI VQA)
+------------------------
+
+The VQA component is designed to call the OpenAI API. You must set an environment variable locally:
+
+- `OPENAI_API_KEY`: your OpenAI API key
+
+This repository **does not** include any API keys. Create a local `.env` file (kept out of git by `.gitignore`) or export the variable in your shell before running VQA-related scripts.
+
 Project Structure
 -----------------
 

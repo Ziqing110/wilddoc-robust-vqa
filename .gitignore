@@ -9,6 +9,9 @@ __pycache__/
 dist/
 build/
 
+# Local environment files
+.env
+
 # Local data and checkpoints
 data/
 *.db
