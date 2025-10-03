@@ -1,42 +1,105 @@
-from typing import Any, Sequence
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any, Callable, Dict, List, Sequence, Tuple
+
+import torch
+
+Tensor = torch.Tensor
 
 
-class Retriever:
+EmbeddingDict = Dict[str, Tensor]
+
+
+def _normalize_embedding(x: Tensor) -> Tensor:
     """
-    Placeholder interface for a multi-modal retriever over WildDoc documents.
+    L2-normalize a 2D tensor of shape [N, D] or [1, D].
+    """
+    return x / x.norm(dim=-1, keepdim=True).clamp(min=1e-12)
+
+
+@dataclass
+class BruteForceRetriever:
+    """
+    Simple brute-force retriever over image embeddings.
+
+    This mirrors the notebook retrieval logic:
+    - image_embeddings: dict mapping image_name -> embedding tensor [1, D] (already normalized).
+    - retrieve() takes a pre-computed, normalized text embedding and returns top-k matches.
     """
 
-    def __init__(self, model_name: str):
-        self.model_name = model_name
+    image_embeddings: EmbeddingDict
 
-    @classmethod
-    def from_pretrained(cls, model_name: str) -> "Retriever":
+    def retrieve(self, text_embedding: Tensor, k: int = 5) -> List[Tuple[str, float]]:
         """
-        Construct a retriever from a pretrained multi-modal model.
-        """
-        return cls(model_name=model_name)
+        Retrieve the top-k most similar images to the given text embedding.
 
-    def build_index(self, dataset: Any) -> None:
-        """
-        Build an index over a dataset of document images or regions.
-        """
-        raise NotImplementedError
+        Args:
+            text_embedding: Tensor of shape [1, D] or [D].
+            k: number of top items to return.
 
-    def save_index(self, path: str) -> None:
+        Returns:
+            List of (image_name, similarity_score) sorted by similarity descending.
         """
-        Persist the built index to disk.
-        """
-        raise NotImplementedError
+        if text_embedding.ndim == 1:
+            text_embedding = text_embedding.unsqueeze(0)
 
-    def load_index(self, path: str) -> None:
-        """
-        Load a previously built index from disk.
-        """
-        raise NotImplementedError
+        text_embedding = _normalize_embedding(text_embedding)
 
-    def query(self, text: str, top_k: int = 5) -> Sequence[Any]:
-        """
-        Retrieve the top-k most relevant items for a textual query.
-        """
-        raise NotImplementedError
+        scores: List[Tuple[str, float]] = []
+        for img_name, img_emb in self.image_embeddings.items():
+            if img_emb.ndim == 1:
+                img_emb = img_emb.unsqueeze(0)
+            img_emb = _normalize_embedding(img_emb)
+            sim = float(text_embedding @ img_emb.t())
+            scores.append((img_name, sim))
+
+        scores.sort(key=lambda x: x[1], reverse=True)
+        if k <= 0:
+            return []
+        return scores[: min(k, len(scores))]
+
+
+def retrieve_topk_images(
+    question: str,
+    image_embeddings: EmbeddingDict,
+    encode_text: Callable[[str], Tensor],
+    k: int = 5,
+) -> List[Tuple[str, float]]:
+    """
+    Convenience function mirroring the notebook's `retrieve_topk_images`.
+
+    Instead of depending directly on CLIP here, we accept an `encode_text`
+    callable that returns a text embedding tensor. This keeps the core logic
+    framework-agnostic and easily testable.
+
+    Args:
+        question: Text question / query.
+        image_embeddings: Mapping from image_name to image embedding tensor.
+        encode_text: Callable that maps question -> embedding tensor [1, D] or [D].
+        k: Number of top images to return.
+    """
+    retriever = BruteForceRetriever(image_embeddings=image_embeddings)
+    text_emb = encode_text(question)
+    return retriever.retrieve(text_emb, k=k)
+
+
+def build_clip_text_encoder(model: Any, device: str) -> Callable[[str], Tensor]:
+    """
+    Build a text encoder callable for CLIP-style models.
+
+    This is a thin wrapper around `clip.tokenize` and `model.encode_text`.
+    It is kept separate so tests can mock or bypass CLIP entirely.
+    """
+    # Local import to avoid hard dependency at module import time.
+    import clip  # type: ignore[import]
+
+    def encode(text: str) -> Tensor:
+        tokens = clip.tokenize([text]).to(device)
+        with torch.no_grad():
+            emb = model.encode_text(tokens)
+        return _normalize_embedding(emb)
+
+    return encode
+
 
