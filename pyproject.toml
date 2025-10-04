@@ -12,6 +12,7 @@ dependencies = [
   "pandas",
   "tqdm",
   "pytest",
+  "openai",
 ]
 
 [build-system]
