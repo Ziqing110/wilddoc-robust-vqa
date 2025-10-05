@@ -47,3 +47,14 @@ Status
 
 This repository is being actively converted from an assignment notebook into a reusable library plus CLI scripts. The initial commit sets up the project skeleton; subsequent commits will move the core logic into `src/wilddoc/` and implement the scripts under `scripts/`.
 
+Quick CLI Usage
+---------------
+
+Evaluate retrieval from a prediction CSV:
+
+- `python scripts/run_retrieval_eval.py --csv data/retrieval_predictions.csv --k 5`
+
+Evaluate VQA from a prediction CSV:
+
+- `python scripts/run_vqa_eval.py --csv data/vqa_predictions.csv`
+
