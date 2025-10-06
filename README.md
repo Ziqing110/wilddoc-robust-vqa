@@ -58,3 +58,7 @@ Evaluate VQA from a prediction CSV:
 
 - `python scripts/run_vqa_eval.py --csv data/vqa_predictions.csv`
 
+Evaluate robustness (overall + per condition) from a prediction CSV:
+
+- `python scripts/run_robustness_eval.py --csv data/robustness_predictions.csv --condition-col condition`
+
