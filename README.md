@@ -50,6 +50,10 @@ This repository is being actively converted from an assignment notebook into a r
 Quick CLI Usage
 ---------------
 
+Build an index manifest from `questions.csv` and local images:
+
+- `python scripts/build_index.py --questions-csv data/questions.csv --image-dir data/images --output-json data/index_manifest.json`
+
 Evaluate retrieval from a prediction CSV:
 
 - `python scripts/run_retrieval_eval.py --csv data/retrieval_predictions.csv --k 5`

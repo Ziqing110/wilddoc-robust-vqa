@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Sequence, Tuple
 
 import ast
@@ -172,5 +174,51 @@ def evaluate_retrieval_rows(
         "topk_acc": float(topk_correct / total),
         "total": float(total),
     }
+
+
+def build_index_manifest(
+    rows: Iterable[dict[str, Any]],
+    image_dir: str | Path,
+    image_name_key: str = "image_name",
+) -> dict[str, Any]:
+    """
+    Build a simple index manifest from question rows and local images.
+
+    The manifest records:
+    - number of QA rows
+    - number of unique image names referenced by rows
+    - which images exist on disk in image_dir
+    - which images are missing
+    """
+    records = list(rows)
+    names = [str(r.get(image_name_key, "")) for r in records]
+    names = [n for n in names if n]
+    unique_names = sorted(set(names))
+
+    image_root = Path(image_dir)
+    existing = [n for n in unique_names if (image_root / n).exists()]
+    missing = [n for n in unique_names if n not in set(existing)]
+
+    return {
+        "total_rows": len(records),
+        "unique_images": len(unique_names),
+        "existing_images": len(existing),
+        "missing_images": len(missing),
+        "image_names": unique_names,
+        "missing_image_names": missing,
+    }
+
+
+def save_index_manifest(manifest: dict[str, Any], output_path: str | Path) -> None:
+    path = Path(output_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8") as f:
+        json.dump(manifest, f, indent=2)
+
+
+def load_index_manifest(path: str | Path) -> dict[str, Any]:
+    p = Path(path)
+    with p.open("r", encoding="utf-8") as f:
+        return json.load(f)
 
 
