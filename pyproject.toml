@@ -13,6 +13,7 @@ dependencies = [
   "tqdm",
   "pytest",
   "openai",
+  "pillow",
 ]
 
 [build-system]

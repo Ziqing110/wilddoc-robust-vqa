@@ -176,6 +176,63 @@ def evaluate_retrieval_rows(
     }
 
 
+def run_retrieval_pipeline(
+    rows: Iterable[dict[str, Any]],
+    encode_text: Callable[[str], Tensor],
+    image_embeddings: EmbeddingDict,
+    question_key: str = "question",
+    image_name_key: str = "image_name",
+    k: int = 5,
+) -> tuple[list[dict[str, Any]], dict[str, float]]:
+    """
+    Run retrieval for each row and return per-row predictions + aggregate metrics.
+
+    Args:
+        rows: Records containing at least question and ground-truth image name.
+        encode_text: Callable mapping question -> embedding tensor.
+        image_embeddings: Mapping image_name -> embedding tensor.
+        question_key: Key used to read question text from each row.
+        image_name_key: Key used to read ground-truth image name from each row.
+        k: Top-k to return and evaluate.
+
+    Returns:
+        (prediction_rows, metrics_dict)
+    """
+    out_rows: list[dict[str, Any]] = []
+
+    for row in rows:
+        q = str(row.get(question_key, ""))
+        gt = str(row.get(image_name_key, ""))
+        topk = retrieve_topk_images(
+            question=q,
+            image_embeddings=image_embeddings,
+            encode_text=encode_text,
+            k=k,
+        )
+        topk_names = [name for name, _ in topk]
+        pred_top1 = topk_names[0] if topk_names else ""
+        top1_score = float(topk[0][1]) if topk else 0.0
+
+        out_rows.append(
+            {
+                **row,
+                "top1_pred": pred_top1,
+                "top1_score": top1_score,
+                "topk_list": topk_names,
+                "top1_correct": bool(pred_top1 == gt) if gt else False,
+                "topk_correct": bool(gt in topk_names[:k]) if gt else False,
+            }
+        )
+
+    metrics = evaluate_retrieval_rows(
+        out_rows,
+        k=k,
+        gt_image_key=image_name_key,
+        topk_key="topk_list",
+    )
+    return out_rows, metrics
+
+
 def build_index_manifest(
     rows: Iterable[dict[str, Any]],
     image_dir: str | Path,

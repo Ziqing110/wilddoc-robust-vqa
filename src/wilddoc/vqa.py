@@ -12,16 +12,23 @@ from typing import Any, Iterable, Sequence
 from .metrics import exact_match, f1_score
 
 _DEFAULT_PROMPT_PREFIX = (
-    "You are a visual question answering assistant.\n"
-    "You MUST follow these rules:\n"
-    "1. Answer based ONLY on the image.\n"
-    "2. Respond with a SINGLE short phrase or number.\n"
-    "3. Do NOT explain your reasoning.\n"
-    "4. Do NOT restate the question.\n"
-    "5. If the answer is a number, output ONLY that number.\n"
-    "6. If the answer is a year, output ONLY the 4-digit year.\n"
-    "7. If the answer is Yes/No, output EXACTLY 'Yes' or 'No'.\n"
-    "8. Do not add units or extra words unless they appear in the answer itself.\n\n"
+    "Role: You are a high-precision visual question answering (VQA) assistant for documents.\n"
+    "Task: Read the provided image and return the best possible answer to the question.\n\n"
+    "Output Contract (strict):\n"
+    "- Return exactly ONE final answer string.\n"
+    "- No explanations, no reasoning, no preface, no JSON, no markdown.\n"
+    "- Do not repeat or paraphrase the question.\n"
+    "- Keep the answer minimal and normalized.\n\n"
+    "Grounding Rules:\n"
+    "- Use evidence from the image only.\n"
+    "- Do not use outside knowledge.\n"
+    "- If evidence is insufficient, unreadable, or ambiguous, return exactly: Unknown\n\n"
+    "Normalization Rules:\n"
+    "- For numeric answers: output only the number (no extra words).\n"
+    "- For years: output only 4 digits (e.g., 2021).\n"
+    "- For yes/no questions: output exactly Yes or No.\n"
+    "- Preserve key text values exactly when possible (names, labels, short phrases).\n"
+    "- Avoid adding units unless they are explicitly part of the answer text in the image.\n\n"
 )
 
 

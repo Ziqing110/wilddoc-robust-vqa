@@ -1,68 +1,159 @@
-WildDoc: Multi-Modal Document Understanding Pipeline
+WildDoc-Robust: Multimodal Document Retrieval + VQA
 ====================================================
 
-Overview
---------
+ML project for **document understanding in the wild**.  
+Given noisy document images (blur, low illumination, perspective distortions), this pipeline:
 
-This project implements a multi-modal document understanding pipeline on the WildDoc benchmark. Given noisy, real-world document photos with blur, challenging illumination, and perspective distortions, the system:
+- Retrieves relevant document images/regions from text queries.
+- Runs visual question answering (VQA) on document images.
+- Evaluates QA quality with **Exact Match (EM)** and **token-level F1**.
+- Reports robustness by condition (clean vs degraded).
 
-- Retrieves the most relevant document region for a textual query using a vision–language encoder.
-- Runs a visual question answering (VQA) model on the retrieved region to generate an answer.
-- Evaluates question answering performance with Exact Match (EM) and token-level F1.
-- Analyzes robustness under blur, illumination changes, and perspective distortions.
-
-The goal is to approximate realistic deployment scenarios such as mobile document capture, invoice processing, and assistive reading tools, rather than assuming clean, perfectly scanned PDFs.
-
-Environment (OpenAI VQA)
+Why this project matters
 ------------------------
 
-The VQA component is designed to call the OpenAI API. You must set an environment variable locally:
+Most real document workflows use phone captures and imperfect scans, not clean PDFs.  
+This project is designed around that reality and maps to practical use cases:
 
-- `OPENAI_API_KEY`: your OpenAI API key
+- invoice/receipt/form automation
+- mobile document search assistants
+- assistive document reading tools
+- noisy OCR+LLM production pipelines
 
-This repository **does not** include any API keys. Create a local `.env` file (kept out of git by `.gitignore`) or export the variable in your shell before running VQA-related scripts.
+Core Features
+-------------
 
-Project Structure
+- **Data curation**: WildDoc subset prep and local image/CSV generation.
+- **Retrieval**: Brute-force embedding retrieval + Top-1/Top-K evaluation.
+- **VQA**: OpenAI-backed VQA interface for document QA.
+- **Robustness**: Blur/brightness/perspective perturbation helpers and per-condition metrics.
+- **Tested codebase**: Unit tests for data, retrieval, metrics, VQA, robustness, and index build flow.
+
+Tech Stack
+----------
+
+- Python, PyTorch, NumPy, pandas
+- OpenCV (image perturbations)
+- Hugging Face Datasets (WildDoc loading)
+- OpenAI API (VQA runtime)
+- pytest (unit testing)
+
+Benchmark Snapshot
+------------------
+
+Retrieval benchmark on a local WildDoc subset (`200` samples: `100` ChartQA + `100` DocVQA), evaluated with Top-1 and Top-5 accuracy.
+
+| Method | Top-1 | Top-5 | Notes |
+| --- | ---: | ---: | --- |
+| CLIP retrieval pipeline (`openai/clip-vit-base-patch32`) | **0.055** | **0.130** | End-to-end model pipeline in `scripts/test_retrieval_model.py` |
+| Type-aware heuristic baseline (100-trial mean) | 0.007 | 0.041 | Keyword-based chart/doc routing + random retrieval within type |
+| Random baseline (100-trial mean) | 0.005 | 0.025 | Uniform random top-k from full image pool |
+
+Interpretation: the CLIP-based retrieval pipeline consistently outperforms both random and heuristic baselines on the same evaluation subset.
+
+Repository Layout
 -----------------
 
-Planned structure of the repository:
-
 - `src/wilddoc/`
-  - `data.py` – WildDoc loading, preprocessing, and synthetic degradations.
-  - `retrieval.py` – multi-modal retrieval components and index helpers.
-  - `vqa.py` – VQA model wrapper and inference utilities.
-  - `metrics.py` – EM/F1 and retrieval metrics.
-  - `robustness.py` – robustness experiment helpers under blur/lighting/perspective.
-  - `utils.py` – shared utilities (seeding, logging, simple config handling).
+  - `data.py` – WildDoc subset preparation and CSV/image generation.
+  - `retrieval.py` – retrieval logic, retrieval metrics, index manifest helpers.
+  - `vqa.py` – OpenAI-backed VQA wrapper and VQA evaluation.
+  - `metrics.py` – EM/F1 metrics.
+  - `robustness.py` – perturbations and robustness report aggregation.
 - `scripts/`
-  - `build_index.py` – build a retrieval index over a WildDoc subset.
-  - `run_retrieval_eval.py` – evaluate retrieval performance.
-  - `run_vqa_eval.py` – run VQA and compute EM/F1.
-  - `run_robustness_eval.py` – measure robustness under different degradations.
-- `notebooks/`
-  - Original assignment notebook and optional demo notebook that calls into the `wilddoc` library.
+  - `build_index.py` – build index manifest from `questions.csv` + images.
+  - `run_retrieval_eval.py` – retrieval evaluation from prediction CSV.
+  - `run_vqa_eval.py` – VQA evaluation from prediction CSV.
+  - `run_robustness_eval.py` – robustness evaluation by condition from prediction CSV.
+- `tests/` – unit tests covering module and CLI-facing behavior.
 
-Status
-------
+Setup
+-----
 
-This repository is being actively converted from an assignment notebook into a reusable library plus CLI scripts. The initial commit sets up the project skeleton; subsequent commits will move the core logic into `src/wilddoc/` and implement the scripts under `scripts/`.
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -e .
+```
 
-Quick CLI Usage
----------------
+Environment Variables
+---------------------
 
-Build an index manifest from `questions.csv` and local images:
+The VQA module makes real OpenAI API calls. Set this locally before running VQA-related code:
 
-- `python scripts/build_index.py --questions-csv data/questions.csv --image-dir data/images --output-json data/index_manifest.json`
+- `OPENAI_API_KEY`
 
-Evaluate retrieval from a prediction CSV:
+Do not commit secrets. Local `.env` is ignored by `.gitignore`.
 
-- `python scripts/run_retrieval_eval.py --csv data/retrieval_predictions.csv --k 5`
+Run Tests
+---------
 
-Evaluate VQA from a prediction CSV:
+```bash
+python -m pytest
+```
 
-- `python scripts/run_vqa_eval.py --csv data/vqa_predictions.csv`
+CLI Usage
+---------
 
-Evaluate robustness (overall + per condition) from a prediction CSV:
+Ask a question about your own document image:
 
-- `python scripts/run_robustness_eval.py --csv data/robustness_predictions.csv --condition-col condition`
+```bash
+python scripts/ask_doc.py \
+  --image path/to/your_document.jpg \
+  --question "What is the due date?"
+```
 
+Build index manifest:
+
+```bash
+python scripts/build_index.py \
+  --questions-csv data/questions.csv \
+  --image-dir data/images \
+  --output-json data/index_manifest.json
+```
+
+Evaluate retrieval predictions:
+
+```bash
+python scripts/run_retrieval_eval.py \
+  --csv data/retrieval_predictions.csv \
+  --k 5 \
+  --output-json data/retrieval_metrics.json
+```
+
+Run end-to-end retrieval model testing (CLIP embeddings + Top-K metrics):
+
+```bash
+python scripts/test_retrieval_model.py \
+  --questions-csv data/questions.csv \
+  --image-dir data/images \
+  --model-name openai/clip-vit-base-patch32 \
+  --k 5 \
+  --max-rows 200 \
+  --output-pred-csv data/retrieval_predictions.csv \
+  --output-metrics-json data/retrieval_metrics.json
+```
+
+Evaluate VQA predictions:
+
+```bash
+python scripts/run_vqa_eval.py \
+  --csv data/vqa_predictions.csv \
+  --output-json data/vqa_metrics.json
+```
+
+Evaluate robustness by condition:
+
+```bash
+python scripts/run_robustness_eval.py \
+  --csv data/robustness_predictions.csv \
+  --condition-col condition \
+  --output-json data/robustness_metrics.json
+```
+
+Academic Attribution
+--------------------
+
+This project implementation and experimental framing are inspired by concepts and assignments from **CISC451 (multimodal/document understanding course content)**.  
+The codebase and engineering structure in this repository are independently developed as a standalone portfolio project.
